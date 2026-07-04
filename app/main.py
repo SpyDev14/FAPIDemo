@@ -8,15 +8,16 @@ app = FastAPI(
     debug=settings.DEBUG,
     on_startup=[
         setup_logging,
-    ]
+    ],
 )
 app.include_router(api_router)
 
 
-@app.get('/health')
+@app.get("/health")
 async def healthcheck():
     return Response(status_code=200)
 
-@app.get('/')
+
+@app.get("/")
 async def redirect_to_docs():
-    return RedirectResponse('/docs')
+    return RedirectResponse("/docs")

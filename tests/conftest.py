@@ -2,7 +2,12 @@ from dataclasses import dataclass
 import asyncio
 
 from testcontainers.postgres import PostgresContainer
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from httpx import AsyncClient, ASGITransport
 import pytest, pytest_asyncio
 
@@ -15,10 +20,12 @@ from app.main import app
 
 init_modules()
 
+
 @pytest.fixture(scope="session")
 def db_url():
     with PostgresContainer("postgres:18") as postgres:
         yield postgres.get_connection_url(driver="asyncpg")
+
 
 # Создаётся под каждый тест, иначе придётся делать все тесты
 # выполняемыми в одном event_loop
@@ -31,6 +38,7 @@ async def db_engine(db_url: str):
 
     yield engine
     await engine.dispose()
+
 
 @pytest_asyncio.fixture
 async def db_session(db_engine: AsyncEngine):
@@ -50,13 +58,13 @@ async def db_session(db_engine: AsyncEngine):
             yield session
             await connection.rollback()
 
+
 @pytest_asyncio.fixture
 async def client(db_session: AsyncSession):
     """HTTP-клиент с переопределённой зависимостью БД."""
     app.dependency_overrides[get_db] = lambda: db_session
     async with AsyncClient(
-        transport=ASGITransport(app),
-        base_url="http://test"
+        transport=ASGITransport(app), base_url="http://test"
     ) as client:
         yield client
     app.dependency_overrides.clear()
@@ -66,6 +74,7 @@ async def client(db_session: AsyncSession):
 class TestUsers:
     admin: User
     user: User
+
 
 @pytest_asyncio.fixture
 async def test_users(db_session: AsyncSession) -> TestUsers:

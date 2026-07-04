@@ -15,9 +15,10 @@ from app.core.database import AsyncDBSession, Base, get_db
 if TYPE_CHECKING:
     from app.modules.accounts import Account
 
+
 ### MARK: Models
 class User(Base):
-    __tablename__ = 'users'
+    __tablename__ = "users"
 
     # Я использую строки вместо чисел для лучшей читаемости в логах и
     # при использовании инструментов для работы с БД в обход ORM.
@@ -32,13 +33,16 @@ class User(Base):
         ВНИМАНИЕ: использование Role допускается только в ORM запросах и нигде больше.
         Для проверки прав используйте спец. методы / св-ва.
         """
-        ADMIN = 'admin'
-        USER = 'user'
+
+        ADMIN = "admin"
+        USER = "user"
 
     # NOTE: часто ищем по почте (напр. при логине (auth))
     # (unique уже добавляет индекс (UNIQUE INDEX in sql))
     email: Mapped[str] = mapped_column(String(255), unique=True)
-    hashed_password: Mapped[str] = mapped_column(String(128)) # С Argon2 будет 97 символов
+    hashed_password: Mapped[str] = mapped_column(
+        String(128)
+    )  # С Argon2 будет 97 символов
     full_name: Mapped[str] = mapped_column(String(150))
     # используется для "мягкого" удаления пользователя
     is_active: Mapped[bool] = mapped_column(server_default=true(), default=True)
@@ -54,10 +58,12 @@ class User(Base):
     # NOT through `.role` directly!
     # NOTE: без указания обычного default поле будет None до commit, поэтому везде нужно указывать оба
     # TODO: вроде нет, потому надо убрать нафиг.
-    role: Mapped[Role] = mapped_column(Enum(Role), server_default=text("'USER'::role"), default=Role.USER)
+    role: Mapped[Role] = mapped_column(
+        Enum(Role), server_default=text("'USER'::role"), default=Role.USER
+    )
 
-    accounts: Mapped[list['Account']] = relationship(
-        'Account', back_populates='user', cascade=ALL_AND_DELETE_ORPHAN
+    accounts: Mapped[list["Account"]] = relationship(
+        "Account", back_populates="user", cascade=ALL_AND_DELETE_ORPHAN
     )
 
     # I added this property for clearly check what is admin:
@@ -85,6 +91,7 @@ class User(Base):
 # добавил, чтобы не передавать сырой user_id там, где пользователь точно должен существовать
 type ExistsUser = User | UserRead
 
+
 # TODO: переместить schemas над моделями
 ### MARK: Schemas
 class UserRead(BaseModel):
@@ -92,9 +99,11 @@ class UserRead(BaseModel):
     email: EmailStr
     full_name: str
 
+
 class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, max_length=length_of(User.full_name))
     is_active: bool | None = Field(default=None)
+
 
 class UserCreate(BaseModel):
     email: EmailStr = Field(max_length=length_of(User.email))
@@ -103,7 +112,9 @@ class UserCreate(BaseModel):
     # эндпоинта в публичном доступе пока нет, но всё же лучше сразу указать)
     password: str = Field(min_length=8, max_length=64)
 
+
 # TODO: разбить на отдельные файлы, чтобы не было CI и можно было определить Admin схемы тут
+
 
 ### MARK: Services
 class UserService:
@@ -116,6 +127,7 @@ class UserService:
             raise Http404(f"User by id {user_id} is inactive")
         return user
 
+
 ### MARK: Deps
 def get_user_service(db: AsyncDBSession = Depends(get_db)) -> UserService:
-    return UserService(db = db)
+    return UserService(db=db)

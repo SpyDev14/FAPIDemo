@@ -18,11 +18,14 @@ from . import (
 )
 
 router = APIRouter(
-    prefix='/v1',
+    prefix="/v1",
 )
-include_routers(router, [
-    admin.router,
-    auth.router,
-    users.router,
-    webhooks.router,
-])
+include_routers(
+    router,
+    [
+        admin.router,
+        auth.router,
+        users.router,
+        webhooks.router,
+    ],
+)

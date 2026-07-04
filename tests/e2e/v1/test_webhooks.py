@@ -25,7 +25,9 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature}
 
         resp = await client.post("/api/v1/webhooks/payment", json=payload)
@@ -35,8 +37,7 @@ class TestWebhook:
         # Проверяем создание счёта и баланс
         admin_token = await get_admin_token(client, test_users)
         accounts_resp = await client.get(
-            f"/api/v1/admin/users/{user.id}/accounts",
-            headers=auth_headers(admin_token)
+            f"/api/v1/admin/users/{user.id}/accounts", headers=auth_headers(admin_token)
         )
         assert accounts_resp.status_code == 200
         accounts = accounts_resp.json()
@@ -48,14 +49,16 @@ class TestWebhook:
         # Проверяем наличие платежа
         payments_resp = await client.get(
             f"/api/v1/admin/users/{user.id}/accounts/{external_id}/payments",
-            headers=auth_headers(admin_token)
+            headers=auth_headers(admin_token),
         )
         assert payments_resp.status_code == 200
         payments = payments_resp.json()
         assert len(payments) == 1
         assert Decimal(payments[0]["amount"]) == Decimal(amount)
 
-    async def test_webhook_duplicate(self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession):
+    async def test_webhook_duplicate(
+        self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession
+    ):
         user = test_users.user
         external_id = 200
         transaction_id = str(uuid4())
@@ -67,7 +70,9 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature}
 
         resp1 = await client.post("/api/v1/webhooks/payment", json=payload)
@@ -82,12 +87,14 @@ class TestWebhook:
         admin_token = await get_admin_token(client, test_users)
         account_resp = await client.get(
             f"/api/v1/admin/users/{user.id}/accounts/{external_id}",
-            headers=auth_headers(admin_token)
+            headers=auth_headers(admin_token),
         )
         assert account_resp.status_code == 200
         assert Decimal(account_resp.json()["balance"]) == Decimal(amount)
 
-    async def test_webhook_invalid_signature(self, client: AsyncClient, test_users: TestUsers):
+    async def test_webhook_invalid_signature(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         user = test_users.user
         external_id = 300
         transaction_id = str(uuid4())
@@ -99,7 +106,9 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature + "extra"}
 
         resp = await client.post("/api/v1/webhooks/payment", json=payload)
@@ -118,13 +127,17 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature}
 
         resp = await client.post("/api/v1/webhooks/payment", json=payload)
         assert resp.status_code == 404
 
-    async def test_webhook_account_belongs_to_other_user(self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession):
+    async def test_webhook_account_belongs_to_other_user(
+        self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession
+    ):
         # Создаём второго пользователя
         user2 = User(
             email="user2@test.com",
@@ -139,8 +152,11 @@ class TestWebhook:
 
         # Создаём счёт для первого пользователя
         from app.modules.accounts import Account
+
         external_id = 500
-        account = Account(external_id=external_id, user_id=test_users.user.id, balance=Decimal("0"))
+        account = Account(
+            external_id=external_id, user_id=test_users.user.id, balance=Decimal("0")
+        )
         db_session.add(account)
         await db_session.commit()
 
@@ -153,14 +169,18 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature}
 
         resp = await client.post("/api/v1/webhooks/payment", json=payload)
         assert resp.status_code == 400
         assert "not belong" in resp.text
 
-    async def test_webhook_creates_account_if_not_exists(self, client: AsyncClient, test_users: TestUsers):
+    async def test_webhook_creates_account_if_not_exists(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         user = test_users.user
         external_id = 600
         transaction_id = str(uuid4())
@@ -172,7 +192,9 @@ class TestWebhook:
             "transaction_id": transaction_id,
             "amount": amount,
         }
-        signature = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
+        signature = AccountService._compute_webhook_signature(
+            fields, settings.SECRET_KEY
+        )
         payload = {**fields, "signature": signature}
 
         resp = await client.post("/api/v1/webhooks/payment", json=payload)
@@ -181,7 +203,7 @@ class TestWebhook:
         admin_token = await get_admin_token(client, test_users)
         account_resp = await client.get(
             f"/api/v1/admin/users/{user.id}/accounts/{external_id}",
-            headers=auth_headers(admin_token)
+            headers=auth_headers(admin_token),
         )
         assert account_resp.status_code == 200
         assert Decimal(account_resp.json()["balance"]) == Decimal(amount)

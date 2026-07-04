@@ -28,10 +28,10 @@ async def test_process_payment_creates_account_and_payment(db_session: AsyncSess
         user_id=user.id,
         account_id=99,  # несуществующий external_id
         amount=Money(250),
-        signature=""
+        signature="",
     )
     # вычислим правильную подпись с нашим ключом
-    fields = webhook_data.model_dump(exclude={'signature'})
+    fields = webhook_data.model_dump(exclude={"signature"})
     sig = AccountService._compute_webhook_signature(fields, settings.SECRET_KEY)
     webhook_data.signature = sig
 

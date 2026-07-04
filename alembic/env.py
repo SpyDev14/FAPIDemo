@@ -23,6 +23,7 @@ init_modules()
 
 db_url = settings.psycopg2_db_url
 
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -52,7 +53,7 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
     """
     alembic_conf = config.get_section(config.config_ini_section, {})
-    alembic_conf['sqlalchemy.url'] = db_url
+    alembic_conf["sqlalchemy.url"] = db_url
     connectable = engine_from_config(
         alembic_conf,
         prefix="sqlalchemy.",
@@ -60,9 +61,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()

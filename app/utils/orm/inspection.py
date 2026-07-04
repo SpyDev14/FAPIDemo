@@ -10,8 +10,9 @@ def _get_column(attr: InstrumentedAttribute) -> Column:
         # ИЛИ <(вот это место)> (я вообще сомневаюсь, что эта ошибка когда-либо
         # поднимется, да и эти функции не расчитанны на работу с динамически
         # полученными атрибутами)
-        raise Exception(f'attr.property.columns[0] returns not Column')
+        raise Exception(f"attr.property.columns[0] returns not Column")
     return col
+
 
 def length_of(attr: InstrumentedAttribute) -> int:
     """

@@ -24,6 +24,7 @@ class AdminUserRead(UserRead):
 
 # ----- Пользователи -----
 
+
 @router.get("/users")
 async def get_users(db: AsyncDBSession = Depends(get_db)) -> list[AdminUserRead]:
     stmt = select(User).options(joinedload(User.accounts))
@@ -33,7 +34,9 @@ async def get_users(db: AsyncDBSession = Depends(get_db)) -> list[AdminUserRead]
 
 
 @router.post("/users")
-async def create_user(data: UserCreate, db: AsyncDBSession = Depends(get_db)) -> UserRead:
+async def create_user(
+    data: UserCreate, db: AsyncDBSession = Depends(get_db)
+) -> UserRead:
     hashed = hash_password(data.password)
     user_data = data.model_dump()
     user_data["hashed_password"] = hashed
@@ -70,11 +73,7 @@ async def update_user(
 
     update_data = data.model_dump(exclude_unset=True)
     if update_data:
-        await db.execute(
-            update(User)
-            .where(User.id == user_id)
-            .values(**update_data)
-        )
+        await db.execute(update(User).where(User.id == user_id).values(**update_data))
         await db.commit()
         await db.refresh(user)
     return UserRead.model_validate(user, from_attributes=True)
@@ -88,16 +87,13 @@ async def delete_user(user_id: int, db: AsyncDBSession = Depends(get_db)) -> dic
     if not user:
         raise Http404(f"User {user_id} not found")
 
-    await db.execute(
-        update(User)
-        .where(User.id == user_id)
-        .values(is_active=False)
-    )
+    await db.execute(update(User).where(User.id == user_id).values(is_active=False))
     await db.commit()
     return {"detail": "User deactivated"}
 
 
 # ----- Счета -----
+
 
 @router.get("/users/{user_id}/accounts")
 async def get_user_accounts(
@@ -127,8 +123,7 @@ async def get_user_account(
         raise Http404(f"User {user_id} not found")
 
     stmt = select(Account).where(
-        Account.user_id == user_id,
-        Account.external_id == account_external_id
+        Account.user_id == user_id, Account.external_id == account_external_id
     )
     result = await db.execute(stmt)
     account = result.scalar_one_or_none()
@@ -140,6 +135,7 @@ async def get_user_account(
 
 
 # ----- Платежи -----
+
 
 @router.get("/users/{user_id}/accounts/{account_external_id}/payments")
 async def get_account_payments(
@@ -153,8 +149,7 @@ async def get_account_payments(
         raise Http404(f"User {user_id} not found")
 
     stmt_account = select(Account).where(
-        Account.user_id == user_id,
-        Account.external_id == account_external_id
+        Account.user_id == user_id, Account.external_id == account_external_id
     )
     result_account = await db.execute(stmt_account)
     account = result_account.scalar_one_or_none()
@@ -163,7 +158,11 @@ async def get_account_payments(
             f"Account with external_id {account_external_id} not found for user {user_id}"
         )
 
-    stmt = select(Payment).where(Payment.account_id == account.id).order_by(Payment.id.desc())
+    stmt = (
+        select(Payment)
+        .where(Payment.account_id == account.id)
+        .order_by(Payment.id.desc())
+    )
     result = await db.execute(stmt)
     payments = result.scalars().all()
     return [PaymentRead.model_validate(p, from_attributes=True) for p in payments]
@@ -182,8 +181,7 @@ async def get_account_payment(
         raise Http404(f"User {user_id} not found")
 
     stmt_account = select(Account).where(
-        Account.user_id == user_id,
-        Account.external_id == account_external_id
+        Account.user_id == user_id, Account.external_id == account_external_id
     )
     result_account = await db.execute(stmt_account)
     account = result_account.scalar_one_or_none()
@@ -193,8 +191,7 @@ async def get_account_payment(
         )
 
     stmt = select(Payment).where(
-        Payment.id == payment_id,
-        Payment.account_id == account.id
+        Payment.id == payment_id, Payment.account_id == account.id
     )
     result = await db.execute(stmt)
     payment = result.scalar_one_or_none()

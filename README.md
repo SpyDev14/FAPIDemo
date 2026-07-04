@@ -76,8 +76,8 @@
 2. Самые длинные строки вверху, часть после import при этом игнорируется, строки из одного подмодуля располагаются друг за другом, игнорируя длину. В сортировке по длине для равных строк приоритет отдаётся тем, чей подмодуль занимает больше места (`some.superbig` < `superbig.some`). Пример:
   - `from app.utils.fastapi.deps1234 import AppScopeDependency`
   - `from app.utils.fastapi.ok import SomethingCrazy`
-  - `from app.utils.superbig.some import some`
-  - `from app.utils.some.superbig import some`
+  - `from app.utils.superbig.some import some, superbig`
+  - `from app.utils.some.superbig import some, superbig`
   - `from app.modules.users import User, UserRead`
 3. Простые импорты (`import`) объединяются в одну строку и располагаются снизу своей секции.
 

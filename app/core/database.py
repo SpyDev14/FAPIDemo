@@ -1,7 +1,11 @@
 from typing import AsyncGenerator, TypeAlias
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession as _AsyncSession
+from sqlalchemy.ext.asyncio import (
+    create_async_engine,
+    async_sessionmaker,
+    AsyncSession as _AsyncSession,
+)
 from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase
 from sqlalchemy import BigInteger, UUID as SQL_UUID
 
@@ -36,15 +40,14 @@ class Base(DeclarativeBase):
     # (отрицательные числа не используются для ID, по крайней мере обычно).
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
 
+
 # Не делать публичным. В случае надобности добавить спец. зависимость
 _engine = create_async_engine(
     url=settings.asyncpg_db_url,
     echo=settings.DEBUG,
 )
 
-_async_session_maker = async_sessionmaker(
-    _engine, expire_on_commit=False
-)
+_async_session_maker = async_sessionmaker(_engine, expire_on_commit=False)
 
 # Я хотел добавить возможность импортировать тип сразу от сюда вместе с
 # зависимостью, но просто "AsyncSession" мне показалось не слишком
@@ -59,6 +62,7 @@ _async_session_maker = async_sessionmaker(
 # добавить комментарий, что это под реимпорт.
 AsyncDBSession: TypeAlias = _AsyncSession
 """Для реимпорта под аннотации"""
+
 
 async def get_db() -> AsyncGenerator[AsyncDBSession, None]:
     async with _async_session_maker() as session:

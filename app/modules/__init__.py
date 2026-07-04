@@ -1,4 +1,3 @@
-
 def init_modules():
     """
     Импортирует все модули с SQLAlchemy моделями, тем самым добавляя их в `Base.metadata`.

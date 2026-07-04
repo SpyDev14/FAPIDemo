@@ -1,6 +1,11 @@
 from datetime import timedelta
 import pytest, jwt
-from app.core.security import hash_password, verify_password, encode_jwt_token, decode_jwt_token
+from app.core.security import (
+    hash_password,
+    verify_password,
+    encode_jwt_token,
+    decode_jwt_token,
+)
 
 
 class TestPasswords:
@@ -19,7 +24,7 @@ class TestPasswords:
 
 class TestJWT:
     def test_decoding_encoded(self):
-        payload = {'param': 'good', 'count': 10}
+        payload = {"param": "good", "count": 10}
         lifetime = timedelta(days=10)
 
         encoded = encode_jwt_token(payload, lifetime)
@@ -27,7 +32,7 @@ class TestJWT:
         assert payload == decoded
 
     def test_decoding_expired(self):
-        payload = {'param': 'good', 'count': 10}
+        payload = {"param": "good", "count": 10}
         lifetime = timedelta(microseconds=0)
 
         encoded = encode_jwt_token(payload, lifetime)
@@ -36,4 +41,4 @@ class TestJWT:
 
     def test_decoding_invalid(self):
         with pytest.raises(jwt.InvalidTokenError):
-            decode_jwt_token('wrong')
+            decode_jwt_token("wrong")

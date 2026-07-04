@@ -4,11 +4,14 @@ from app.utils.fastapi.routers import include_routers
 from . import v1
 
 api_router = APIRouter(
-    prefix='/api',
+    prefix="/api",
 )
-include_routers(api_router, [
-    v1.router,
-])
+include_routers(
+    api_router,
+    [
+        v1.router,
+    ],
+)
 
 
 # USER API:
