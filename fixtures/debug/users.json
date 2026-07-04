@@ -1,0 +1,14 @@
+[
+	{
+		"email": "user@example.com",
+		"full_name": "Test user",
+		"password": "user123",
+		"role": "user"
+	},
+	{
+		"email": "admin@example.com",
+		"full_name": "Test admin",
+		"password": "admin123",
+		"role": "admin"
+	}
+]

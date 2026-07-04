@@ -43,13 +43,20 @@ class Settings(BaseSettings):
     @classmethod
     def _validate_secret_key(cls, value: str, info: ValidationInfo):
         debug = info.data["DEBUG"]
-        # cannot get access to cls.SECRET_KEY: AttributeError. It's pydantic magic
         if not debug and value == cls.model_fields[info.field_name].default:  # type: ignore
-            raise ValueError(f"{info.field_name} should be specified in production")
+            raise ValueError(
+                f"{info.field_name} should be specified in production"
+            )
         return value
 
 
 settings = Settings()  # type: ignore
+
+
+def setup_logging():
+    """Предназначена для вызова при запуске FastAPI приложения, применяет конфиг логгирования"""
+    logging.config.dictConfig(LOGGING_CONF)
+
 
 LOGGING_CONF = {
     "version": 1,
@@ -79,12 +86,6 @@ LOGGING_CONF = {
         "propagate": False,
     },
 }
-
-
-def setup_logging():
-    """Предназначен для вызова в main, применяет конфиг логгирования"""
-    logging.config.dictConfig(LOGGING_CONF)
-
 
 ALEMBIC_LOGGING_CONF = {
     "version": 1,

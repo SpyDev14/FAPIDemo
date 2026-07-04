@@ -1,3 +1,4 @@
+from typing import Annotated
 from enum import StrEnum
 
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -6,9 +7,13 @@ from sqlalchemy import select
 from pydantic import BaseModel, ValidationError
 from jwt import InvalidTokenError, ExpiredSignatureError
 
-from app.modules.users import ExistsUser, User, UserService, get_user_service
-from app.core.database import AsyncDBSession, get_db
-from app.core.security import decode_jwt_token, encode_jwt_token, verify_password
+from app.modules.users import ExistsUser, User, UserService, UserServiceDep
+from app.core.security import (
+    decode_jwt_token,
+    encode_jwt_token,
+    verify_password,
+)
+from app.core.database import AsyncDBSession, AsyncDBSessionDep
 from app.core.config import settings
 
 
@@ -34,7 +39,9 @@ def _decode_auth_token(token: str) -> _TokenPayload:
         raw_payload = decode_jwt_token(token)
         return _TokenPayload.model_validate(raw_payload)
     except ExpiredSignatureError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Auth token is expired")
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED, "Auth token is expired"
+        )
     except (InvalidTokenError, ValidationError):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid auth token")
 
@@ -55,24 +62,38 @@ def _create_auth_tokens(user: ExistsUser) -> AuthTokens:
 
 ### MARK: Services
 class AuthService:
-    def __init__(self, db: AsyncDBSession, user_service: UserService):
+    """
+    Отвечает за работу с аунтетификацией пользователя
+    """
+
+    def __init__(self, db: AsyncDBSession, user_s: UserService):
         self._db = db
-        self._user_service = user_service
+        self._user_s = user_s
 
     async def login(self, email: str, password: str) -> AuthTokens:
         """
         Raises:
-            HTTPException: Неверен email, пароль или пользователь неактивен (не уточняется)
+            HTTPException:
+                - Неверен email или пароль, 401 код
+                - Пользователь заблокирован, 403 код
         """
         user = await self._db.scalar(select(User).where(User.email == email))
 
-        # Не говорю что конкретно для безопасности
-        if (
-            user is None
-            or not user.is_active
-            or not verify_password(password, user.hashed_password)
-        ):
-            raise HTTPException(401, "Wrong login or password, or user is inactive")
+        if user is None or not verify_password(password, user.hashed_password):
+            raise HTTPException(
+                # 401 стандарт для неверных данных (валидных, но не подходящих)
+                status.HTTP_401_UNAUTHORIZED, "Wrong login or password"
+            )
+
+        # NOTE: Я думаю уместнее код 403, т.к тут даже будучи авторизованным
+        # доступ будет запрещён
+        # Код 403: "Пользователь авторизован, но у него нет прав"
+        # Код 401: "Пользователь не авторизован (требуется аунтетификация)"
+        # NOTE: Хотя возможно стоит позволить авторизоваться, но запретить
+        # что-либо делать. Я думаю запретить и авторизовываться тоже стоит. Но в
+        # любом случае этот момент не уточнялся.
+        if not user.is_active:
+            raise HTTPException(403, "You are blocked")
 
         return _create_auth_tokens(user)
 
@@ -82,7 +103,8 @@ class AuthService:
             HTTPException:
                 - Токен истёк или не валиден, 401 код
                 - Это не Refresh токен, 400 код
-                - Пользователь не найден или неактивен, 404 код
+                - Пользователь не найден, 404 код
+                - Пользователь заблокирован, 403 код
         """
         payload = _decode_auth_token(refresh_token)
         if payload.type != _TokenType.REFRESH:
@@ -91,21 +113,23 @@ class AuthService:
                 f"Awaited refresh token, got {payload.type}",
             )
 
-        user = await self._user_service.get_active_user_by_id_or_404(payload.user_id)
+        user = await self._user_s.get_active_user_by_id_or_404(payload.user_id)
         return _create_auth_tokens(user)
 
 
 ### MARK: Deps
 def get_auth_service(
-    db: AsyncDBSession = Depends(get_db),
-    user_service: UserService = Depends(get_user_service),
+    db: AsyncDBSessionDep, user_s: UserServiceDep
 ) -> AuthService:
-    return AuthService(db=db, user_service=user_service)
+    return AuthService(db=db, user_s=user_s)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 
 async def get_current_user(
+    user_s: UserServiceDep,
     credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
-    user_service: UserService = Depends(get_user_service),
 ) -> User:
     token = credentials.credentials
     payload = _decode_auth_token(token)
@@ -116,10 +140,20 @@ async def get_current_user(
             f"Awaited access auth token, got {payload.type}",
         )
 
-    return await user_service.get_active_user_by_id_or_404(payload.user_id)
+    return await user_s.get_active_user_by_id_or_404(payload.user_id)
 
 
-async def get_current_admin(user: User = Depends(get_current_user)) -> User:
-    if not user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "You don't have admin rights")
+CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+async def get_current_admin(
+    user: CurrentUserDep, user_s: UserServiceDep
+) -> User:
+    if not user_s.user_is_admin(user):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "You don't have admin rights"
+        )
     return user
+
+
+CurrentAdminDep = Annotated[User, Depends(get_current_admin)]

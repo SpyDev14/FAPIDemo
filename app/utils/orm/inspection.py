@@ -5,12 +5,7 @@ from sqlalchemy import Column
 def _get_column(attr: InstrumentedAttribute) -> Column:
     col = attr.property.columns[0]
     if not isinstance(col, Column):
-        # здесь был бы уместен TypeError, но он уже является частью интерфейса
-        # других функция и я не хочу везде писать, что или <основная причина>,
-        # ИЛИ <(вот это место)> (я вообще сомневаюсь, что эта ошибка когда-либо
-        # поднимется, да и эти функции не расчитанны на работу с динамически
-        # полученными атрибутами)
-        raise Exception(f"attr.property.columns[0] returns not Column")
+        raise RuntimeError(f"attr.property.columns[0] not a Column. Got: {type(col).__name__}")
     return col
 
 
@@ -23,6 +18,7 @@ def length_of(attr: InstrumentedAttribute) -> int:
 
     Raises:
         TypeError: переданная колонка не является строковой
+        RuntimeError: attr.property.columns[0] вернул НЕ экземпляр Column
     """
     col = _get_column(attr)
 

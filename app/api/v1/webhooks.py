@@ -1,23 +1,19 @@
-from pydantic import BaseModel
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.modules.accounts import PaymentWebhookData, AccountService, get_account_service
+from app.modules.accounts.schemas import PaymentWebhookData
+from app.modules.accounts.service import AccountServiceDep
+from app.core.schemas import DetailedResponce
 
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
-class WebhookResponse(BaseModel):
-    detail: str
-
-
 @router.post("/payment")
 async def payment(
     data: PaymentWebhookData,
-    service: AccountService = Depends(get_account_service),
-) -> WebhookResponse:
-
-    processed = await service.try_process_payment(data)
-    return WebhookResponse(
+    account_s: AccountServiceDep,
+) -> DetailedResponce:
+    processed = await account_s.try_process_payment(data)
+    return DetailedResponce(
         detail="Successful processed" if processed else "Processed already"
     )

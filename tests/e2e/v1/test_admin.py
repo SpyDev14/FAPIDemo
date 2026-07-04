@@ -7,7 +7,9 @@ from tests.e2e.v1._utils import get_admin_token, get_user_token, auth_headers
 class TestAdminEndpointsByAdmin:
     async def test_get_users(self, client: AsyncClient, test_users: TestUsers):
         token = await get_admin_token(client, test_users)
-        resp = await client.get("/api/v1/admin/users", headers=auth_headers(token))
+        resp = await client.get(
+            "/api/v1/admin/users", headers=auth_headers(token)
+        )
         assert resp.status_code == 200
         users = resp.json()
         assert len(users) >= 2
@@ -15,7 +17,9 @@ class TestAdminEndpointsByAdmin:
         assert test_users.admin.email in emails
         assert test_users.user.email in emails
 
-    async def test_create_user(self, client: AsyncClient, test_users: TestUsers):
+    async def test_create_user(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_admin_token(client, test_users)
         payload = {
             "email": "new@test.com",
@@ -44,12 +48,16 @@ class TestAdminEndpointsByAdmin:
         assert data["is_active"] is True
         assert "accounts" in data
 
-    async def test_update_user(self, client: AsyncClient, test_users: TestUsers):
+    async def test_update_user(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_admin_token(client, test_users)
         user_id = test_users.user.id
         payload = {"full_name": "Updated Name", "is_active": False}
         resp = await client.patch(
-            f"/api/v1/admin/users/{user_id}", json=payload, headers=auth_headers(token)
+            f"/api/v1/admin/users/{user_id}",
+            json=payload,
+            headers=auth_headers(token),
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -62,7 +70,9 @@ class TestAdminEndpointsByAdmin:
         assert resp2.json()["full_name"] == "Updated Name"
         assert resp2.json()["is_active"] is False
 
-    async def test_delete_user(self, client: AsyncClient, test_users: TestUsers):
+    async def test_delete_user(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_admin_token(client, test_users)
         # Создаём пользователя для удаления
         create_resp = await client.post(
@@ -87,11 +97,14 @@ class TestAdminEndpointsByAdmin:
         )
         assert not get_resp.json()["is_active"]
 
-    async def test_get_user_accounts(self, client: AsyncClient, test_users: TestUsers):
+    async def test_get_user_accounts(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_admin_token(client, test_users)
         user_id = test_users.user.id
         resp = await client.get(
-            f"/api/v1/admin/users/{user_id}/accounts", headers=auth_headers(token)
+            f"/api/v1/admin/users/{user_id}/accounts",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 200
         assert resp.json() == []
@@ -102,7 +115,8 @@ class TestAdminEndpointsByAdmin:
         token = await get_admin_token(client, test_users)
         user_id = test_users.user.id
         resp = await client.get(
-            f"/api/v1/admin/users/{user_id}/accounts/999", headers=auth_headers(token)
+            f"/api/v1/admin/users/{user_id}/accounts/999",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 404
 
@@ -150,9 +164,13 @@ class TestAdminEndpointsUnauthorized:
 class TestAdminEndpointsByUser:
     """Проверка, что обычный пользователь не имеет доступа к админским эндпоинтам (403)."""
 
-    async def test_get_users_by_user(self, client: AsyncClient, test_users: TestUsers):
+    async def test_get_users_by_user(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_user_token(client, test_users)
-        resp = await client.get("/api/v1/admin/users", headers=auth_headers(token))
+        resp = await client.get(
+            "/api/v1/admin/users", headers=auth_headers(token)
+        )
         assert resp.status_code == 403
 
     async def test_create_user_by_user(
@@ -164,9 +182,13 @@ class TestAdminEndpointsByUser:
         )
         assert resp.status_code == 403
 
-    async def test_get_user_by_user(self, client: AsyncClient, test_users: TestUsers):
+    async def test_get_user_by_user(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         token = await get_user_token(client, test_users)
-        resp = await client.get("/api/v1/admin/users/1", headers=auth_headers(token))
+        resp = await client.get(
+            "/api/v1/admin/users/1", headers=auth_headers(token)
+        )
         assert resp.status_code == 403
 
     async def test_update_user_by_user(
@@ -182,7 +204,9 @@ class TestAdminEndpointsByUser:
         self, client: AsyncClient, test_users: TestUsers
     ):
         token = await get_user_token(client, test_users)
-        resp = await client.delete("/api/v1/admin/users/1", headers=auth_headers(token))
+        resp = await client.delete(
+            "/api/v1/admin/users/1", headers=auth_headers(token)
+        )
         assert resp.status_code == 403
 
     async def test_get_user_accounts_by_user(
@@ -208,7 +232,8 @@ class TestAdminEndpointsByUser:
     ):
         token = await get_user_token(client, test_users)
         resp = await client.get(
-            "/api/v1/admin/users/1/accounts/1/payments", headers=auth_headers(token)
+            "/api/v1/admin/users/1/accounts/1/payments",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 403
 
@@ -217,6 +242,7 @@ class TestAdminEndpointsByUser:
     ):
         token = await get_user_token(client, test_users)
         resp = await client.get(
-            "/api/v1/admin/users/1/accounts/1/payments/1", headers=auth_headers(token)
+            "/api/v1/admin/users/1/accounts/1/payments/1",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 403

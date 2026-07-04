@@ -8,7 +8,9 @@ from tests.conftest import TestUsers
 
 
 class TestAuth:
-    async def test_login_success(self, client: AsyncClient, test_users: TestUsers):
+    async def test_login_success(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         resp = await client.post(
             "/api/v1/auth/login",
             json={"email": test_users.user.email, "password": "userpass"},
@@ -28,17 +30,23 @@ class TestAuth:
         assert resp.status_code == 401
 
     async def test_login_fail_inactive_user(
-        self, client: AsyncClient, db_session: AsyncSession, test_users: TestUsers
+        self,
+        client: AsyncClient,
+        db_session: AsyncSession,
+        test_users: TestUsers,
     ):
         user = test_users.user
         user.is_active = False
         await db_session.commit()
         resp = await client.post(
-            "/api/v1/auth/login", json={"email": user.email, "password": "userpass"}
+            "/api/v1/auth/login",
+            json={"email": user.email, "password": "userpass"},
         )
         assert resp.status_code == 401
 
-    async def test_refresh_success(self, client: AsyncClient, test_users: TestUsers):
+    async def test_refresh_success(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         login_resp = await client.post(
             "/api/v1/auth/login",
             json={"email": test_users.user.email, "password": "userpass"},

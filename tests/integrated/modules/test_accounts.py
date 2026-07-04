@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
 import pytest
 
-from app.modules.accounts import AccountService, PaymentWebhookData, Account, Payment
+from app.modules.accounts.schemas import PaymentWebhookData
+from app.modules.accounts.service import AccountService
+from app.modules.accounts.models import Account, Payment
 from app.modules.users import User
 from app.core.exceptions import Http404
 from app.core.security import hash_password
@@ -12,7 +14,9 @@ from app.core.config import settings
 from app.core.types import Money
 
 
-async def test_process_payment_creates_account_and_payment(db_session: AsyncSession):
+async def test_process_payment_creates_account_and_payment(
+    db_session: AsyncSession,
+):
     # Подготовка: активный пользователь
     user = User(
         email="test@example.com",
@@ -49,7 +53,10 @@ async def test_process_payment_creates_account_and_payment(db_session: AsyncSess
     payments = await service.get_account_payments(account, user)
     assert len(payments) == 1
     assert payments[0].amount == 250.00
-    assert str(payments[0].transaction_id) == "550e8400-e29b-41d4-a716-446655440000"
+    assert (
+        str(payments[0].transaction_id)
+        == "550e8400-e29b-41d4-a716-446655440000"
+    )
 
     # Повторный вызов должен вернуть False (дубликат transaction_id)
     result2 = await service.try_process_payment(webhook_data)

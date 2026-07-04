@@ -1,7 +1,7 @@
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
-from app.modules.auth import AuthTokens, AuthService, get_auth_service
+from app.modules.auth import AuthTokens, AuthServiceDep
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -14,9 +14,9 @@ class LoginData(BaseModel):
 @router.post("/login")
 async def login(
     data: LoginData,
-    auth_service: AuthService = Depends(get_auth_service),
+    auth_s: AuthServiceDep,
 ) -> AuthTokens:
-    return await auth_service.login(data.email, data.password)
+    return await auth_s.login(data.email, data.password)
 
 
 class RefreshData(BaseModel):
@@ -26,6 +26,6 @@ class RefreshData(BaseModel):
 @router.post("/refresh")
 async def refresh(
     data: RefreshData,
-    auth_service: AuthService = Depends(get_auth_service),
+    auth_s: AuthServiceDep,
 ) -> AuthTokens:
-    return await auth_service.refresh_tokens(data.refresh_token)
+    return await auth_s.refresh_tokens(data.refresh_token)

@@ -5,7 +5,8 @@ import hashlib
 from fastapi import HTTPException
 import pytest
 
-from app.modules.accounts import AccountService, PaymentWebhookData
+from app.modules.accounts.schemas import PaymentWebhookData
+from app.modules.accounts.service import AccountService
 from app.core.config import settings
 from app.core.types import Money
 
@@ -22,13 +23,13 @@ def _get_test_payment_webhook_data(signature: str) -> PaymentWebhookData:
 
 class TestAccountService:
     def setup_method(self):
-        self.service = AccountService(db=AsyncMock())
+        self.service = AccountService(db=AsyncMock(), user_s=AsyncMock())
 
     def test_compute_signature(self):
         secret = "_secret_"
-        fields = {"b": 20, "a": "1"}
+        fields = {"b": 20, "a": "1!"}
         sig = AccountService._compute_webhook_signature(fields, secret)
-        expected = hashlib.sha256(b"120_secret_").hexdigest()
+        expected = hashlib.sha256(b"1!20_secret_").hexdigest()
         assert sig == expected
 
     @patch.object(settings, "SECRET_KEY", "gfdmhghif38yrf9ew0jkf32")
@@ -44,7 +45,9 @@ class TestAccountService:
         assert self.service._verify_webhook_signature(data) is False
 
     @patch.object(settings, "SECRET_KEY", "gfdmhghif38yrf9ew0jkf32")
-    async def test_try_process_payment_raise_http_forbidden_on_fake_signature(self):
+    async def test_try_process_payment_raise_http_forbidden_on_fake_signature(
+        self,
+    ):
         data = _get_test_payment_webhook_data("bad")
         with pytest.raises(HTTPException) as exc_info:
             await self.service.try_process_payment(data)

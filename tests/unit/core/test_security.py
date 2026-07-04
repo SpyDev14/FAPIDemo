@@ -1,8 +1,8 @@
 from datetime import timedelta
 import pytest, jwt
 from app.core.security import (
-    hash_password,
-    verify_password,
+    hash_password_sync,
+    verify_password_sync,
     encode_jwt_token,
     decode_jwt_token,
 )
@@ -11,15 +11,15 @@ from app.core.security import (
 class TestPasswords:
     def test_verify_correct_pass(self):
         plain_pass = "1234567890SuperPass"
-        hashed_pass = hash_password(plain_pass)
+        hashed_pass = hash_password_sync(plain_pass)
 
-        assert verify_password(plain_pass, hashed_pass) is True
+        assert verify_password_sync(plain_pass, hashed_pass) is True
 
     def test_verify_wrong_pass(self):
         plain_pass = "1234567890SuperPass"
-        hashed_pass = hash_password(plain_pass)
+        hashed_pass = hash_password_sync(plain_pass)
 
-        assert verify_password("IMHAZCKER", hashed_pass) is False
+        assert verify_password_sync("IMHAZCKER", hashed_pass) is False
 
 
 class TestJWT:

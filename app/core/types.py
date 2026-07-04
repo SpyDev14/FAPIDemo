@@ -25,7 +25,9 @@ class Money(Decimal):
         )
 
     @classmethod
-    def __get_pydantic_json_schema__(cls, core_schema, handler: GetJsonSchemaHandler):
+    def __get_pydantic_json_schema__(
+        cls, core_schema, handler: GetJsonSchemaHandler
+    ):
         # Получаем стандартную JSON схему (type: string, format: decimal)
         json_schema = handler(core_schema)
         # Дополняем её для документации
@@ -37,9 +39,10 @@ class Money(Decimal):
                 # Красивый пример для Swagger
                 "example": "1234567890123.45",
                 # Подсказка для UI
-                "maxLength": cls._PRECISION + 1, # длина строки; + 1 символ точки
+                "maxLength": cls._PRECISION
+                + 1,  # длина строки + 1 символ точки
                 "minLength": cls._SCALE
-                + 2, # как минимум: десятичная часть + точка + 0 ("0.00" при scale=2)
+                + 2,  # как минимум: десятичная часть + точка + 0 ("0.00" при scale=2)
             }
         )
         return json_schema

@@ -13,7 +13,7 @@ app = FastAPI(
 app.include_router(api_router)
 
 
-@app.get("/health")
+@app.get("/api/healthcheck")
 async def healthcheck():
     return Response(status_code=200)
 

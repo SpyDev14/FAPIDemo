@@ -20,14 +20,17 @@ class TestUserService:
 
     async def test_get_active_user_by_id_or_404_not_found(self):
         with patch(
-            "app.modules.users.get_by_id_or_404", side_effect=Http404("Not found")
+            "app.modules.users.get_by_id_or_404",
+            side_effect=Http404("Not found"),
         ):
             with pytest.raises(Http404) as exc:
                 await self.service.get_active_user_by_id_or_404(999)
 
     async def test_get_active_user_by_id_or_404_inactive(self):
         mock_user = User(id=1, is_active=False)
-        with patch("app.modules.users.get_by_id_or_404", return_value=mock_user):
+        with patch(
+            "app.modules.users.get_by_id_or_404", return_value=mock_user
+        ):
             with pytest.raises(Http404) as exc:
                 await self.service.get_active_user_by_id_or_404(1)
             assert "inactive" in str(exc.value).lower()

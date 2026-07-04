@@ -17,17 +17,17 @@ async def test_login_success(db_session: AsyncSession):
     db_session.add(user)
     await db_session.flush()
 
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
-    tokens = await auth_service.login("login@test.com", "correct")
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
+    tokens = await auth_s.login("login@test.com", "correct")
 
     assert tokens.access is not None
     assert tokens.refresh is not None
 
 
 async def test_login_wrong_email(db_session: AsyncSession):
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
     with pytest.raises(HTTPException) as exc:
-        await auth_service.login("unknown@test.com", "pass")
+        await auth_s.login("unknown@test.com", "pass")
     assert exc.value.status_code == 401
 
 
@@ -41,9 +41,9 @@ async def test_login_wrong_password(db_session: AsyncSession):
     db_session.add(user)
     await db_session.flush()
 
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
     with pytest.raises(HTTPException) as exc:
-        await auth_service.login("pass@test.com", "wrong")
+        await auth_s.login("pass@test.com", "wrong")
     assert exc.value.status_code == 401
 
 
@@ -57,9 +57,9 @@ async def test_login_inactive_user(db_session: AsyncSession):
     db_session.add(user)
     await db_session.flush()
 
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
     with pytest.raises(HTTPException) as exc:
-        await auth_service.login("inactive@test.com", "correct")
+        await auth_s.login("inactive@test.com", "correct")
     assert exc.value.status_code == 401
 
 
@@ -73,9 +73,9 @@ async def test_refresh_tokens_success(db_session: AsyncSession):
     db_session.add(user)
     await db_session.flush()
 
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
     old_tokens = _create_auth_tokens(user)
-    new_tokens = await auth_service.refresh_tokens(old_tokens.refresh)
+    new_tokens = await auth_s.refresh_tokens(old_tokens.refresh)
 
     assert new_tokens.access is not None
     assert new_tokens.refresh is not None
@@ -83,7 +83,7 @@ async def test_refresh_tokens_success(db_session: AsyncSession):
 
 
 async def test_refresh_tokens_invalid_token(db_session: AsyncSession):
-    auth_service = AuthService(db=db_session, user_service=UserService(db_session))
+    auth_s = AuthService(db=db_session, user_s=UserService(db_session))
     with pytest.raises(HTTPException) as exc:
-        await auth_service.refresh_tokens("invalid.token.here")
+        await auth_s.refresh_tokens("invalid.token.here")
     assert exc.value.status_code == 401

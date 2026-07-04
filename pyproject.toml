@@ -10,7 +10,7 @@ dependencies = [
     "alembic>=1.18.5",
     "pwdlib[argon2]>=0.3.0",
     "email-validator>=2.3.0",
-    "fastapi-fsp>=0.6.0", # удалить, будем использовать fastcrud
+    #"fastapi-fsp>=0.6.0", # удалить, будем использовать fastcrud
     "pyjwt>=2.13.0",
     "fastcrud>=0.22.3",
 ]
@@ -18,14 +18,16 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
-    "psycopg2-binary>=2.9.12",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.15.20",
     "testcontainers[postgres]>=4.0",
+    "psycopg2-binary>=2.9.12", # Binary для разработки
 ]
 prod = [
+    # Исходники для прода, т.к binary содержит свои копии системных библиотек и
+    # критические изменения безопасности не подтянуться автоматически (потенциальная мина)
     "psycopg2>=2.9.12",
 ]
 
@@ -38,3 +40,39 @@ default-groups = ["dev"] # Use --no-default-groups in prod scripts
 minversion = "9.1.1"
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+### Ruff ###
+[tool.ruff]
+target-version = "py313"
+line-length = 80
+exclude = [".venv", "__pycache__", "alembic/versions"]
+
+[tool.ruff.lint]
+extend-select = [
+    "E",   # pycodestyle errors
+    "F",   # Pyflakes
+    "W",   # pycodestyle warnings
+    "I",   # isort
+    "B",   # flake8-bugbear
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+lines-after-imports = 2
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*.py" = ["S101", "ANN"]
+"**/test_*.py" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+skip-magic-trailing-comma = false

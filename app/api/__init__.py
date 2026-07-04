@@ -1,17 +1,12 @@
 from fastapi import APIRouter
 
-from app.utils.fastapi.routers import include_routers
 from . import v1
 
 api_router = APIRouter(
     prefix="/api",
 )
-include_routers(
-    api_router,
-    [
-        v1.router,
-    ],
-)
+for router in (v1.router, ):
+    api_router.include_router(router)
 
 
 # USER API:

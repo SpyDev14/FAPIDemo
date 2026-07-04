@@ -13,7 +13,7 @@ import pytest, pytest_asyncio
 
 from app.modules.users import User
 from app.modules import init_modules
-from app.core.database import Base, get_db
+from app.core.database import Base, get_db  # здесь можно
 from app.core.security import hash_password
 from app.main import app
 
@@ -63,6 +63,7 @@ async def db_session(db_engine: AsyncEngine):
 async def client(db_session: AsyncSession):
     """HTTP-клиент с переопределённой зависимостью БД."""
     app.dependency_overrides[get_db] = lambda: db_session
+
     async with AsyncClient(
         transport=ASGITransport(app), base_url="http://test"
     ) as client:

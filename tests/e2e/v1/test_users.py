@@ -39,7 +39,8 @@ class TestUserEndpoints:
     ):
         token = await get_user_token(client, test_users)
         resp = await client.get(
-            "/api/v1/users/me/accounts/999/payments", headers=auth_headers(token)
+            "/api/v1/users/me/accounts/999/payments",
+            headers=auth_headers(token),
         )
         assert resp.status_code == 404
 

@@ -1,13 +1,24 @@
-from fastapi import APIRouter, Depends, Path
-from sqlalchemy import select, update
-from sqlalchemy.orm import joinedload
+from typing import Sequence
 
-from app.core.database import AsyncDBSession, get_db
-from app.core.exceptions import Http404
-from app.core.security import hash_password
+from fastapi import APIRouter, Depends
+from sqlalchemy import select, update
+from sqlalchemy.orm import selectinload
+
+from app.core.database import AsyncDBSessionDep
+from app.modules.accounts.service import AccountServiceDep
 from app.modules.auth import get_current_admin
-from app.modules.users import User, UserRead, UserCreate, UserUpdate
-from app.modules.accounts import Account, AccountRead, Payment, PaymentRead
+from app.modules.users import (
+    User,
+    UserRead,
+    UserCreate,
+    UserUpdate,
+    UserServiceDep,
+)
+from app.modules.accounts.schemas import AccountRead, PaymentRead
+from app.modules.accounts.models import Account
+from app.utils.orm.shortcuts import get_by_id_or_404, get_or_404
+from app.core.schemas import DetailedResponce
+
 
 router = APIRouter(
     prefix="/admin",
@@ -16,187 +27,136 @@ router = APIRouter(
 )
 
 
-class AdminUserRead(UserRead):
-    role: User.Role
+class UserAdminRead(UserRead):
     is_active: bool
-    accounts: list[AccountRead] = []
+    accounts: Sequence[AccountRead] = ()
 
 
-# ----- Пользователи -----
+# TODO: переписать всё на fastcrud
+# TODO: добавить FSP
 
 
+# MARK: Users
 @router.get("/users")
-async def get_users(db: AsyncDBSession = Depends(get_db)) -> list[AdminUserRead]:
-    stmt = select(User).options(joinedload(User.accounts))
+async def get_users(db: AsyncDBSessionDep) -> list[UserAdminRead]:
+    stmt = select(User).options(selectinload(User.accounts))
     result = await db.execute(stmt)
-    users = result.unique().scalars().all()
-    return [AdminUserRead.model_validate(u, from_attributes=True) for u in users]
+    users = result.scalars().all()
+    return [
+        UserAdminRead.model_validate(u, from_attributes=True) for u in users
+    ]
 
 
 @router.post("/users")
 async def create_user(
-    data: UserCreate, db: AsyncDBSession = Depends(get_db)
-) -> UserRead:
-    hashed = hash_password(data.password)
-    user_data = data.model_dump()
-    user_data["hashed_password"] = hashed
-    del user_data["password"]
-
-    user = User(**user_data)
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
-    return UserRead.model_validate(user, from_attributes=True)
+    data: UserCreate, user_s: UserServiceDep
+) -> UserAdminRead:
+    user = await user_s.create_user(data)
+    return UserAdminRead.model_validate(user, from_attributes=True)
 
 
 @router.get("/users/{user_id}")
-async def get_user(user_id: int, db: AsyncDBSession = Depends(get_db)) -> AdminUserRead:
-    stmt = select(User).where(User.id == user_id).options(joinedload(User.accounts))
-    result = await db.execute(stmt)
-    user = result.unique().scalar_one_or_none()
-    if not user:
-        raise Http404(f"User {user_id} not found")
-    return AdminUserRead.model_validate(user, from_attributes=True)
+async def get_user(user_id: int, db: AsyncDBSessionDep) -> UserAdminRead:
+    stmt = (
+        select(User)
+        .where(User.id == user_id)
+        .options(selectinload(User.accounts))
+    )
+    user = await get_or_404(stmt, f"User by id {user_id} does not exists", db)
+    return UserAdminRead.model_validate(user, from_attributes=True)
 
 
 @router.patch("/users/{user_id}")
 async def update_user(
     user_id: int,
     data: UserUpdate,
-    db: AsyncDBSession = Depends(get_db),
-) -> UserRead:
-    stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-    if not user:
-        raise Http404(f"User {user_id} not found")
+    db: AsyncDBSessionDep,
+) -> UserAdminRead:
+    user = await get_by_id_or_404(User, user_id, db)
 
     update_data = data.model_dump(exclude_unset=True)
     if update_data:
-        await db.execute(update(User).where(User.id == user_id).values(**update_data))
+        await db.execute(
+            update(User).where(User.id == user_id).values(**update_data)
+        )
         await db.commit()
         await db.refresh(user)
-    return UserRead.model_validate(user, from_attributes=True)
+    return UserAdminRead.model_validate(user, from_attributes=True)
 
 
-@router.delete("/users/{user_id}")
-async def delete_user(user_id: int, db: AsyncDBSession = Depends(get_db)) -> dict:
-    stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
-    user = result.scalar_one_or_none()
-    if not user:
-        raise Http404(f"User {user_id} not found")
-
-    await db.execute(update(User).where(User.id == user_id).values(is_active=False))
-    await db.commit()
-    return {"detail": "User deactivated"}
+@router.post("/users/{user_id}/deactivate")
+async def deactivate_user(
+    user_id: int, user_s: UserServiceDep, db: AsyncDBSessionDep
+) -> DetailedResponce:
+    user = await get_by_id_or_404(User, user_id, db)
+    await user_s.deactivate_user(user)
+    return DetailedResponce(detail="User deactivated")
 
 
-# ----- Счета -----
-
-
+# MARK: Accounts
 @router.get("/users/{user_id}/accounts")
 async def get_user_accounts(
     user_id: int,
-    db: AsyncDBSession = Depends(get_db),
+    db: AsyncDBSessionDep,
 ) -> list[AccountRead]:
-    stmt_user = select(User).where(User.id == user_id)
-    result_user = await db.execute(stmt_user)
-    if not result_user.scalar_one_or_none():
-        raise Http404(f"User {user_id} not found")
+    await get_by_id_or_404(User, user_id, db)
 
     stmt = select(Account).where(Account.user_id == user_id)
     result = await db.execute(stmt)
     accounts = result.scalars().all()
-    return [AccountRead.model_validate(acc, from_attributes=True) for acc in accounts]
+    return [
+        AccountRead.model_validate(acc, from_attributes=True)
+        for acc in accounts
+    ]
 
 
 @router.get("/users/{user_id}/accounts/{account_external_id}")
 async def get_user_account(
     user_id: int,
-    account_external_id: int = Path(..., alias="account_external_id"),
-    db: AsyncDBSession = Depends(get_db),
+    account_external_id: int,
+    account_s: AccountServiceDep,
+    db: AsyncDBSessionDep,
 ) -> AccountRead:
-    stmt_user = select(User).where(User.id == user_id)
-    result_user = await db.execute(stmt_user)
-    if not result_user.scalar_one_or_none():
-        raise Http404(f"User {user_id} not found")
-
-    stmt = select(Account).where(
-        Account.user_id == user_id, Account.external_id == account_external_id
+    user = await get_by_id_or_404(User, user_id, db)
+    account = await account_s.get_account_by_external_id_or_404(
+        account_external_id, user
     )
-    result = await db.execute(stmt)
-    account = result.scalar_one_or_none()
-    if not account:
-        raise Http404(
-            f"Account with external_id {account_external_id} not found for user {user_id}"
-        )
     return AccountRead.model_validate(account, from_attributes=True)
 
 
-# ----- Платежи -----
-
-
+# MARK: Payments
 @router.get("/users/{user_id}/accounts/{account_external_id}/payments")
 async def get_account_payments(
     user_id: int,
-    account_external_id: int = Path(..., alias="account_external_id"),
-    db: AsyncDBSession = Depends(get_db),
+    account_external_id: int,
+    account_s: AccountServiceDep,
+    db: AsyncDBSessionDep,
 ) -> list[PaymentRead]:
-    stmt_user = select(User).where(User.id == user_id)
-    result_user = await db.execute(stmt_user)
-    if not result_user.scalar_one_or_none():
-        raise Http404(f"User {user_id} not found")
-
-    stmt_account = select(Account).where(
-        Account.user_id == user_id, Account.external_id == account_external_id
+    user = await get_by_id_or_404(User, user_id, db)
+    account = await account_s.get_account_by_external_id_or_404(
+        account_external_id, user
     )
-    result_account = await db.execute(stmt_account)
-    account = result_account.scalar_one_or_none()
-    if not account:
-        raise Http404(
-            f"Account with external_id {account_external_id} not found for user {user_id}"
-        )
-
-    stmt = (
-        select(Payment)
-        .where(Payment.account_id == account.id)
-        .order_by(Payment.id.desc())
-    )
-    result = await db.execute(stmt)
-    payments = result.scalars().all()
-    return [PaymentRead.model_validate(p, from_attributes=True) for p in payments]
+    payments = await account_s.get_account_payments(account, user)
+    return [
+        PaymentRead.model_validate(p, from_attributes=True) for p in payments
+    ]
 
 
-@router.get("/users/{user_id}/accounts/{account_external_id}/payments/{payment_id}")
+@router.get(
+    "/users/{user_id}/accounts/{account_external_id}/payments/{payment_id}"
+)
 async def get_account_payment(
     user_id: int,
-    account_external_id: int = Path(..., alias="account_external_id"),
-    payment_id: int = Path(..., alias="payment_id"),
-    db: AsyncDBSession = Depends(get_db),
+    account_external_id: int,
+    payment_id: int,
+    account_s: AccountServiceDep,
+    db: AsyncDBSessionDep,
 ) -> PaymentRead:
-    stmt_user = select(User).where(User.id == user_id)
-    result_user = await db.execute(stmt_user)
-    if not result_user.scalar_one_or_none():
-        raise Http404(f"User {user_id} not found")
-
-    stmt_account = select(Account).where(
-        Account.user_id == user_id, Account.external_id == account_external_id
+    user = await get_by_id_or_404(User, user_id, db)
+    account = await account_s.get_account_by_external_id_or_404(
+        account_external_id, user
     )
-    result_account = await db.execute(stmt_account)
-    account = result_account.scalar_one_or_none()
-    if not account:
-        raise Http404(
-            f"Account with external_id {account_external_id} not found for user {user_id}"
-        )
-
-    stmt = select(Payment).where(
-        Payment.id == payment_id, Payment.account_id == account.id
+    payment = await account_s.get_account_payment_or_404(
+        payment_id, account, user
     )
-    result = await db.execute(stmt)
-    payment = result.scalar_one_or_none()
-    if not payment:
-        raise Http404(
-            f"Payment {payment_id} not found for account {account_external_id}"
-        )
     return PaymentRead.model_validate(payment, from_attributes=True)

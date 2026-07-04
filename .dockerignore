@@ -4,7 +4,6 @@
 Dockerfile
 docker-compose.yml
 *.md
-# все .env, а не только ".env"
 *.env
 TODO.txt
 
@@ -151,3 +150,5 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# !!! Reminder: dockerignore stuff placed above

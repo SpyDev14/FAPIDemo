@@ -6,14 +6,16 @@ from httpx import AsyncClient
 
 from app.core.config import settings
 from app.core.security import hash_password
-from app.modules.accounts import AccountService
+from app.modules.accounts.service import AccountService
 from app.modules.users import User
 from tests.conftest import TestUsers
 from tests.e2e.v1._utils import get_admin_token, auth_headers
 
 
 class TestWebhook:
-    async def test_webhook_success(self, client: AsyncClient, test_users: TestUsers):
+    async def test_webhook_success(
+        self, client: AsyncClient, test_users: TestUsers
+    ):
         user = test_users.user
         external_id = 100
         transaction_id = str(uuid4())
@@ -37,7 +39,8 @@ class TestWebhook:
         # Проверяем создание счёта и баланс
         admin_token = await get_admin_token(client, test_users)
         accounts_resp = await client.get(
-            f"/api/v1/admin/users/{user.id}/accounts", headers=auth_headers(admin_token)
+            f"/api/v1/admin/users/{user.id}/accounts",
+            headers=auth_headers(admin_token),
         )
         assert accounts_resp.status_code == 200
         accounts = accounts_resp.json()
@@ -57,7 +60,10 @@ class TestWebhook:
         assert Decimal(payments[0]["amount"]) == Decimal(amount)
 
     async def test_webhook_duplicate(
-        self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession
+        self,
+        client: AsyncClient,
+        test_users: TestUsers,
+        db_session: AsyncSession,
     ):
         user = test_users.user
         external_id = 200
@@ -136,7 +142,10 @@ class TestWebhook:
         assert resp.status_code == 404
 
     async def test_webhook_account_belongs_to_other_user(
-        self, client: AsyncClient, test_users: TestUsers, db_session: AsyncSession
+        self,
+        client: AsyncClient,
+        test_users: TestUsers,
+        db_session: AsyncSession,
     ):
         # Создаём второго пользователя
         user2 = User(
@@ -151,11 +160,13 @@ class TestWebhook:
         await db_session.refresh(user2)
 
         # Создаём счёт для первого пользователя
-        from app.modules.accounts import Account
+        from app.modules.accounts.models import Account
 
         external_id = 500
         account = Account(
-            external_id=external_id, user_id=test_users.user.id, balance=Decimal("0")
+            external_id=external_id,
+            user_id=test_users.user.id,
+            balance=Decimal("0"),
         )
         db_session.add(account)
         await db_session.commit()
